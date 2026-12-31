@@ -88,11 +88,11 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
 
 ### Claim 9 — Minimal Footprint & Verified Post-Route Timing Margin (Vivado 2025.1)
 - **Pre-implementation (Yosys `0.33 synth_xilinx -family xc7`):** `uart_echo` used `100` LUTs, `90` FFs, `16 CARRY4`, `0` BRAM, `0` DSP.
-- **Post-synthesis / post-route (AMD Vivado v2025.1, `xc7z010clg400-1`):** `red_pitaya_uart_top` used **`99` LUTs** (`LUT1=1, LUT2=8, LUT3=14, LUT4=22, LUT5=24, LUT6=30`), **`97` FFs** (`94 FDRE + 3 FDSE`), **`0` BRAM**, **`0` DSP** (**`0.56%`** of Zynq-7010 LUTs, **`0.28%`** of FFs), `0` DRC errors, `0` failed nets, and `0.039%` routing utilization.
-- **Timing closure (`125 MHz` / `8.000 ns` target):**
-  - **Setup:** `WNS = +3.956 ns`, `TNS = 0.000 ns` → implied minimum period `8.000 − 3.956 = 4.044 ns` (**`Fmax ≈ 247.3 MHz`**, nearly **2×** target!).
-  - **Hold:** `WHS = +0.160 ns`, `THS = 0.000 ns`.
-  - **Cross-tool agreement:** Yosys predicted `100` LUTs vs. Vivado's `99` LUTs (**1 LUT difference!**).
+- **Post-route standalone PL (`red_pitaya_uart_top`, [standalone_utilization.rpt](../results/vivado/standalone_utilization.rpt)):** **`73` Slice LUTs** (`0.41%` of Zynq-7010; packed from `99` LUT primitives via LUT combining: `LUT1=1, LUT2=8, LUT3=14, LUT4=22, LUT5=24, LUT6=30`), **`97` FFs** (`94 FDRE + 3 FDSE`, `0.28%`), **`27` Slices**, **`0 CARRY4`**, **`0` BRAM**, **`0` DSP**, `0` DRC errors, `0` failed nets, and `0.039%` routing utilization.
+- **Timing closure (`adc_clk` `125 MHz` / `8.000 ns`, [standalone_timing_summary.rpt](../results/vivado/standalone_timing_summary.rpt)):**
+  - **Setup:** **`WNS = +3.958 ns`**, `TNS = 0.000 ns`, `0 / 244` failing → implied minimum period `4.042 ns` (**`Fmax ≈ 247.4 MHz`**, nearly **2×** target!).
+  - **Hold / Pulse width:** **`WHS = +0.160 ns`**, `THS = 0.000 ns`, **`WPWS = +3.500 ns`**, `TPWS = 0.000 ns` (`0 / 98` failing).
+  - **Cross-tool agreement:** Yosys predicted `100` LUTs vs. Vivado's `99` LUT primitives (**1 LUT difference!**).
 
 ### Claim 10 — Zynq PS7 + AXI4-Lite Wrapper Keeps `M_AXI_GP0` Alive on Red Pitaya OS `6.12.0`
 - **Empirical hardware finding (`rp-f0a15a.local`, `z10_125`, kernel `6.12.0-redpitaya`):** Flashing the pure standalone PL bitstream (`red_pitaya_uart_top.bit.bin`, which omits `processing_system7_0`) caused an immediate board reset/reboot (`Connection reset`, `uptime` dropped to `7 min`) both via `/sys/class/fpga_manager/fpga0/firmware` and via `/opt/redpitaya/bin/fpgautil -b`. Inspection of `ps -ef` and `/opt/redpitaya/fpga/z10_125/v0.94/fpga.dtso` confirmed the active `Full` overlay binds kernel IRQ handlers (`irq/57-osc`, `irq/58-osc_ch1`, `irq/59-osc_ch2`) and `xadc_wiz@83c00000` over `M_AXI_GP0`.
@@ -104,9 +104,13 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
   - `0x0C CONTROL` (RW): `[0]` `soft_rst`, `[1]` `internal_loopback_en`, `[2]` `clear_flags`
   - `0x10 BAUD_DIV` (RW): clocks per bit (default `1085` → `115,207.37` baud at `125 MHz`)
   - `0x14 ID_REG` (R): constant `0x55415254` (`"UART"`)
-- **Verification (simulation + open-source synthesis):**
+- **Verification (simulation, Yosys & Vivado 2025.1 routed SoC):**
   - `tb/tb_uart_axi_lite.v` (`iverilog -Wall -g2012`, **0 warnings**): `ID_REG = 0x55415254`, default `BAUD_DIV = 1085`, **`256/256`** internal loopback bytes (`rx_count=256`), **`4/4`** external pin loopback bytes (`rx_count=4`).
   - Yosys `0.33 synth_xilinx -top uart_axi_lite -family xc7` ([results/yosys_axi_lite_synth.txt](../results/yosys_axi_lite_synth.txt)): **`240` LUTs** (`1.36%` of Zynq-7010), **`195` FFs** (`186 FDRE + 9 FDSE`), **`38 CARRY4`**, **`0` BRAM**, **`0` DSP**, `0` problems.
+  - **Vivado 2025.1 routed full SoC (`rp_uart_ps_bd_wrapper`, incl. `processing_system7_0`, `axi_smc` SmartConnect, `rst_ps7_0_125M`, `uart_axi_lite_0`):**
+    - Utilization ([ps_utilization.rpt](../results/vivado/ps_utilization.rpt)): **`690` Slice LUTs** (`3.92%`: `688` logic + `2` SRL16E), **`768` FFs** (`2.18%`: `718 FDRE + 27 FDCE + 23 FDSE`), **`41 CARRY4`**, **`0` BRAM**, **`0` DSP**.
+    - Timing ([ps_timing_summary.rpt](../results/vivado/ps_timing_summary.rpt), `clk_fpga_0` `125 MHz`): **`WNS = +0.310 ns`** (`0 / 1,739` failing, `Fmax ≈ 130.0 MHz`), **`WHS = +0.019 ns`**, **`WPWS = +3.020 ns`** (`0 / 771` failing) — **all constraints MET**.
+    - *Critical-path insight:* Worst setup path is `clks_per_bit_reg[1]/C → cpb_safe (fanout 65) → 5× CARRY4 → rx_cnt_reg[4]/CE` (`7.120 ns` data path, `10` logic levels: `37.5%` logic / `62.5%` route). Because `REG_BAUDDIV` writes are already guarded by `>= 16'd2`, registering `cpb_safe` (or removing the combinational clamp) would recover substantial slack toward `~200+ MHz`.
   - Hardware verification script [scripts/rp_uart_mmio_test.py](../scripts/rp_uart_mmio_test.py) runs directly on the Red Pitaya via `/dev/mem` (requiring **no USB-UART cable** for `--mode internal`, or a single jumper wire `DIO0_P ↔ DIO0_N` for `--mode external`).
 - **Live hardware results (`rp-f0a15a.local`, `z10_125`, kernel `6.12.0-redpitaya`):**
   - **Internal loopback** ([JSON](../results/hardware/axi_uart_internal_20260623T004239Z.json) · [CSV](../results/hardware/axi_uart_internal_20260623T004239Z.csv)): `ID_REG = 0x55415254` (`"UART"`), `BAUD_DIV = 1085` → **`115,207.37` baud**, **`256 / 256` bytes passed** (`0x00..0xFF`), **`rx_count_hw = 256`**, **`frame_err = 0`**, **0 resets/crashes**.
@@ -123,8 +127,8 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
 | 1-byte pending buffer (no deep FIFO) | Cannot buffer long bursts if external TX runs faster than local TX | Add parameterized sync ring-buffer FIFO |
 | Standalone PL image resets `6.12.0-redpitaya` | Pure PL-only bitstream lacks `processing_system7_0` / `M_AXI_GP0` responder | **Resolved & verified on live hardware** via `uart_axi_lite.v` + `scripts/build_vivado_ps.tcl` (`256/256` internal pass on `rp-f0a15a.local`) |
 | External pin loopback capture is unbridged (`0/256`) | `axi_uart_external_20260623T004444Z` shows `0` frames & `0` errors (open `DIO0_N`) | Re-run `--mode external` with a verified jumper between `DIO0_P` (`G17`) and `DIO0_N` (`G18`) on E1 |
+| Combinational `cpb_safe` clamp limits PS7 slack | `WNS = +0.310 ns` (meets `125 MHz`, `Fmax ≈ 130.0 MHz`) | Register `cpb_safe` (or clamp solely on `REG_BAUDDIV` write) to recover slack |
 | Single-bit mid-bit sampling (not 16× majority vote) | Less noise averaging on analog-noisy lines than 3-sample majority | Add 16× oversampling tick + 2-of-3 majority filter |
-| Vivado raw `.rpt` files not yet committed | Post-route JSON summary & hardware JSON/CSV proof are committed; raw `.rpt` files stay on Windows | Copy `build/*.rpt` and `build_ps/*.rpt` into `results/` and push |
 
 ---
 
