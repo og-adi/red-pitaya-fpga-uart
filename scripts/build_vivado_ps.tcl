@@ -35,7 +35,7 @@ create_bd_design $bd_name
 
 # Instantiate Zynq-7000 PS7 (keeps M_AXI_GP0 + FCLK_CLK0=125 MHz active for Linux)
 set ps7 [create_bd_cell -type ip -vlnv xilinx.com:ip:processing_system7:5.5 processing_system7_0]
-apply_bd_automation -rule xilinx.com:bd:processing_system7 \
+apply_bd_automation -rule xilinx.com:bd_rule:processing_system7 \
     -config {make_external "FIXED_IO, DDR" Master "Disable" Slave "Disable"} $ps7
 
 set_property -dict [list \
@@ -49,11 +49,11 @@ set_property -dict [list \
 set uart_ip [create_bd_cell -type module -reference uart_axi_lite uart_axi_lite_0]
 
 # Auto-connect AXI4-Lite master M_AXI_GP0 -> uart_axi_lite_0/s_axi (+ SmartConnect & proc_sys_reset)
-apply_bd_automation -rule xilinx.com:bd:axi4 \
+apply_bd_automation -rule xilinx.com:bd_rule:axi4 \
     -config [list \
-        Clk_master {/processing_system7_0/FCLK_CLK0 (125 MHz)} \
-        Clk_slave  {/processing_system7_0/FCLK_CLK0 (125 MHz)} \
-        Clk_xbar   {/processing_system7_0/FCLK_CLK0 (125 MHz)} \
+        Clk_master {Auto} \
+        Clk_slave  {Auto} \
+        Clk_xbar   {Auto} \
         Master     {/processing_system7_0/M_AXI_GP0} \
         Slave      {/uart_axi_lite_0/s_axi} \
         ddr_seg    {Auto} \
@@ -62,10 +62,10 @@ apply_bd_automation -rule xilinx.com:bd:axi4 \
     ] [get_bd_intf_pins uart_axi_lite_0/s_axi]
 
 # Pin uart_axi_lite_0 cleanly to Red Pitaya's standard PL base address 0x40000000
-set mapped_seg [get_bd_addr_segs -quiet processing_system7_0/Data/SEG_uart_axi_lite_0_reg0]
+set mapped_seg [get_bd_addr_segs -quiet processing_system7_0/Data/SEG_uart_axi_lite_0*]
 if {[llength $mapped_seg] > 0} {
-    set_property offset 0x40000000 $mapped_seg
-    set_property range  64K        $mapped_seg
+    set_property offset 0x40000000 [lindex $mapped_seg 0]
+    set_property range  64K        [lindex $mapped_seg 0]
 } else {
     assign_bd_address -target_address_space /processing_system7_0/Data \
         [get_bd_addr_segs uart_axi_lite_0/s_axi/reg0] -offset 0x40000000 -range 64K
@@ -91,9 +91,15 @@ update_compile_order -fileset sources_1
 # Run synthesis, implementation, reports, and compressed bitstream generation
 launch_runs synth_1 -jobs 4
 wait_on_run synth_1
+if {[get_property PROGRESS [get_runs synth_1]] ne "100%"} {
+    error "synth_1 failed: [get_property STATUS [get_runs synth_1]]"
+}
 
 launch_runs impl_1 -to_step write_bitstream -jobs 4
 wait_on_run impl_1
+if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} {
+    error "impl_1 failed: [get_property STATUS [get_runs impl_1]]"
+}
 
 open_run impl_1
 report_timing_summary -file [file join $build_dir timing_summary.rpt]
@@ -103,5 +109,4 @@ set bit_src [file join $build_dir rp_uart_ps.runs impl_1 "${bd_name}_wrapper.bit
 set bit_dst [file join $build_dir "rp_uart_ps.bit"]
 file copy -force $bit_src $bit_dst
 
-# Also write raw .bin (note: convert to byte-swapped FPGA Manager format with scripts/bit_to_fpga_bin.py)
 puts "Done! Bitstream saved to: $bit_dst"
