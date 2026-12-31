@@ -1,0 +1,8 @@
+{
+  "timestamp_utc": "20261231T123045Z",
+  "host": "rp-f0a15a.local",
+  "ssh_probe": {
+    "ssh_status": "error",
+    "error": "Permission denied, please try again.\nPermission denied, please try again.\nroot@rp-f0a15a.local: Permission denied (publickey,password)."
+  }
+}
