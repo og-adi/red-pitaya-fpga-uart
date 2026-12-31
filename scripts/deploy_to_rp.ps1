@@ -29,13 +29,22 @@ if (-not (Test-Path $BitPath)) {
     }
     Write-Host "Building bitstream for $Part using $VivadoExe..."
     & $VivadoExe -mode batch -source (Join-Path $Root "scripts\build_vivado.tcl") -tclargs $Part
+    if ($LASTEXITCODE -ne 0) {
+        throw "Vivado build failed with exit code $LASTEXITCODE."
+    }
 }
 
 Write-Host "Probing $User@$HostName..."
 ssh "$User@$HostName" "echo MODEL=`$(/opt/redpitaya/bin/monitor -f); cat /opt/redpitaya/fpga/version.txt 2>/dev/null || true; uname -r"
+if ($LASTEXITCODE -ne 0) {
+    throw "SSH probe to $User@$HostName failed (exit code $LASTEXITCODE). Default password on stock Red Pitaya OS is 'root'."
+}
 
 Write-Host "Uploading $BitPath to ${User}@${HostName}:/root/..."
 scp $BitPath "${User}@${HostName}:/root/red_pitaya_uart_top.bit"
+if ($LASTEXITCODE -ne 0) {
+    throw "SCP upload to ${User}@${HostName} failed (exit code $LASTEXITCODE)."
+}
 
 Write-Host @"
 Uploaded! Load on Red Pitaya according to OS version:
