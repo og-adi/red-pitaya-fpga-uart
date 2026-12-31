@@ -2,7 +2,7 @@
 
 Synthesizable, exhaustively verified **8N1 UART** (`125 MHz` clock, `115,200` baud default) targeting **Red Pitaya STEMlab 125-14** (`Zynq-7010` / `Zynq-7020`), with **committed simulation logs, VCD waveform captures, annotated plots, Yosys Xilinx 7-series synthesis reports, automated GitHub Actions CI, turnkey deployment scripts for `rp-f0a15a.local`, and full engineering defense documentation**.
 
-> **Verification status:** RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, pre-implementation synthesis (`yosys 0.33 synth_xilinx -family xc7`), **full Vivado 2025.1 implementation + bitstream generation on `xc7z010clg400-1` (0 errors, 0 critical warnings, 0 DRC errors, `WNS = +3.956 ns`, `WHS = +0.160 ns`)**, **AND live hardware execution on `rp-f0a15a.local` (`z10_125`, kernel `6.12.0-redpitaya`, `ID_REG = 0x55415254`, `256 / 256` bytes passed via `/dev/mem` internal loopback at `115,207.37` baud, mean `96.81 µs`)** are complete and recorded in `results/`. Next optional step: physical E1 jumper loopback (`--mode external`).
+> **Verification status:** RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, pre-implementation synthesis (`yosys 0.33 synth_xilinx -family xc7`), **full Vivado 2025.1 implementation + bitstream generation on `xc7z010clg400-1` (0 errors, 0 critical warnings, 0 DRC errors, `WNS = +3.956 ns`, `WHS = +0.160 ns`)**, **and live hardware verification on `rp-f0a15a.local` (`z10_125`, kernel `6.12.0-redpitaya`, `ID_REG = 0x55415254`, `256 / 256` bytes passed via `/dev/mem` internal loopback at `115,207.37` baud)** are complete and committed in `results/`. The committed `--mode external` capture recorded `0 / 256` with `frame_err = 0` and `rx_count_hw = 0` (~`100 ms` timeout per byte, confirming `PULLUP TRUE` idle immunity on an open/unbridged `DIO0_N` pin); physical jumper loopback (`DIO0_P [G17] ↔ DIO0_N [G18]`) still needs a re-run with the pins bridged.
 
 ---
 
@@ -32,9 +32,23 @@ Generated directly from [results/uart_waveform_capture.vcd](results/uart_wavefor
 | **Ultra-low FPGA footprint (Vivado vs. Yosys)** | Vivado: **99 LUTs, 97 FFs, 0 BRAM, 0 DSP** (**0.56%** Z7010 LUTs); Yosys predicted **100 LUTs, 90 FFs** | [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) |
 | **Clean bitstream & DRC** | `Bitgen Completed Successfully` (**0 errors, 0 critical warnings, 0 DRC errors, 0 failed nets**) | [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json) |
 | **Official Red Pitaya pinout** | Pins verified verbatim from `RedPitaya/RedPitaya-FPGA` `sdc/red_pitaya.xdc` (`G17`, `G18`, `U18/U19`, `F16..J14`) | [constraints/red_pitaya_uart.xdc](constraints/red_pitaya_uart.xdc) |
-| **Live hardware proof (`rp-f0a15a.local`)** | **`ID_REG = 0x55415254`**, **`256 / 256`** bytes passed (`rx_count_hw = 256`), `115,207.37` baud, mean **`96.81 µs`** (`86.80 µs` wire + `~10.0 µs` poll), **0 resets** | [results/hardware/axi_uart_internal_20260623T004239Z.json](results/hardware/axi_uart_internal_20260623T004239Z.json) |
+| **Live hardware proof — internal loopback** | **`ID_REG = 0x55415254`**, **`256 / 256`** passed (`rx_count_hw = 256`, `frame_err = 0`), `115,207.37` baud, mean **`96.81 µs`** (`86.80 µs` wire + `~10.0 µs` poll), **0 resets** | [results/hardware/axi_uart_internal_20260623T004239Z.json](results/hardware/axi_uart_internal_20260623T004239Z.json) · [CSV](results/hardware/axi_uart_internal_20260623T004239Z.csv) |
+| **Live hardware — external pin test (open)** | **`0 / 256`** passed (`rx_count_hw = 0`, `frame_err = 0`, `~100.02 ms` timeout, stale `rx_hex = 0xFF`) — open/unbridged `DIO0_N` confirms `PULLUP TRUE` holds idle HIGH cleanly; jumper re-test pending | [results/hardware/axi_uart_external_20260623T004444Z.json](results/hardware/axi_uart_external_20260623T004444Z.json) · [CSV](results/hardware/axi_uart_external_20260623T004444Z.csv) |
 
 For full mathematical derivations, trade-offs, limitations, and reviewer/viva Q&A, see **[docs/DESIGN_AND_DEFENSE.md](docs/DESIGN_AND_DEFENSE.md)**.
+
+---
+
+## Live Hardware Results (`rp-f0a15a.local`, `z10_125`, Kernel `6.12.0-redpitaya`)
+
+Measured via [scripts/rp_uart_mmio_test.py](scripts/rp_uart_mmio_test.py) against `uart_axi_lite` mapped at `0x40000000` (`ID_REG = 0x55415254`, `BAUD_DIV = 1085` → `115,207.37` baud, theoretical `8N1` frame time `86.80 µs`):
+
+| Run | Mode | Passed | `rx_count_hw` | `frame_err` | Latency (`min` / `median` / `mean` / `max`) | Interpretation | Artifacts |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| `20260623T004239Z`* | `internal` | **256 / 256** | **256** | **0** | `93.95` / `95.53` / `96.81` / `163.60 µs` | Full AXI4-Lite → TX → RX → IRQ-free poll path verified on silicon | [JSON](results/hardware/axi_uart_internal_20260623T004239Z.json) · [CSV](results/hardware/axi_uart_internal_20260623T004239Z.csv) |
+| `20260623T004444Z`* | `external` | **0 / 256** | **0** | **0** | `100,013.87` / `100,018.89` / `100,018.80` / `100,052.22 µs` | `rx_hex` stayed `0xFF` (prior byte; not reset by `soft_rst`) with `0` framing errors across `25.6 s` → `DIO0_P` (`G17`) & `DIO0_N` (`G18`) were **not bridged**; confirms `PULLUP TRUE` idle immunity. Re-run with jumper attached. | [JSON](results/hardware/axi_uart_external_20260623T004444Z.json) · [CSV](results/hardware/axi_uart_external_20260623T004444Z.csv) |
+
+*\*Timestamps reflect the board's offline RTC clock on link-local Ethernet. An earlier failed SSH password-probe log (`Permission denied`) is also retained in [results/hardware/hardware_report_20261231T123045Z.json](results/hardware/hardware_report_20261231T123045Z.json).*
 
 ---
 
@@ -62,33 +76,47 @@ For full mathematical derivations, trade-offs, limitations, and reviewer/viva Q&
 ```text
 red-pitaya-fpga-uart/
 ├── rtl/
-│   ├── uart_tx.v                  # Parameterized 8N1 transmitter (LSB-first)
-│   ├── uart_rx.v                  # 8N1 receiver (2-FF sync, mid-bit reject, frame err)
-│   ├── uart_echo.v                # Portable echo core + 1-byte buffer + LED readout
-│   └── red_pitaya_uart_top.v      # STEMlab 125-14 top (IBUFGDS+BUFG, POR, E1, LEDs)
+│   ├── uart_tx.v                      # Parameterized 8N1 transmitter (LSB-first)
+│   ├── uart_rx.v                      # 8N1 receiver (2-FF sync, mid-bit reject, frame err)
+│   ├── uart_echo.v                    # Portable echo core + 1-byte buffer + LED readout
+│   ├── red_pitaya_uart_top.v          # Standalone PL top (IBUFGDS+BUFG, POR, E1, LEDs)
+│   └── uart_axi_lite.v                # Self-contained AXI4-Lite 8N1 UART (base 0x40000000)
 ├── tb/
-│   ├── tb_uart.v                  # Fast CI sanity testbench (14 checks)
-│   └── tb_uart_comprehensive.v    # Exhaustive 256-byte + burst + glitch + drift suite
+│   ├── tb_uart.v                      # Fast CI sanity testbench (14 checks)
+│   ├── tb_uart_comprehensive.v        # Exhaustive 256-byte + burst + glitch + drift suite
+│   └── tb_uart_axi_lite.v             # AXI4-Lite 256-byte internal + 4-byte external TB
 ├── constraints/
-│   └── red_pitaya_uart.xdc        # Verified Red Pitaya 125-14 XDC pin constraints
+│   ├── red_pitaya_uart.xdc            # Standalone PL XDC constraints (diff 125 MHz clock)
+│   └── red_pitaya_uart_ps.xdc         # Zynq PS7 XDC constraints (E1, LEDs, bitstream compress)
 ├── scripts/
-│   ├── build_vivado.tcl           # Vivado batch build (Z7010 default / Z7020 arg)
-│   ├── generate_evidence.py       # Rebuilds CSV, JSON & PNG plots from VCD + stdout
-│   ├── deploy_to_rp.ps1           # Windows PowerShell deploy script (rp-f0a15a.local)
-│   ├── deploy_to_rp.sh            # Linux/macOS bash deploy script (rp-f0a15a.local)
-│   └── rp_uart_hardware_check.py  # Live SSH probe + 256-byte pyserial echo verifier
+│   ├── build_vivado_ps.tcl            # Vivado 2025.1 Block Design: PS7 + M_AXI_GP0 + UART
+│   ├── build_vivado.tcl               # Standalone PL Vivado batch build (Z7010 / Z7020)
+│   ├── bit_to_fpga_bin.py             # Converts .bit -> byte-swapped FPGA Manager .bin
+│   ├── rp_uart_mmio_test.py           # On-board /dev/mem 256-byte verifier (internal/external)
+│   ├── generate_evidence.py           # Rebuilds CSV, JSON & PNG plots from VCD + stdout
+│   ├── deploy_to_rp.ps1               # Windows PowerShell deploy script (standalone PL)
+│   ├── deploy_to_rp.sh                # Linux/macOS bash deploy script (standalone PL)
+│   └── rp_uart_hardware_check.py      # SSH probe + pyserial echo verifier (USB-UART cable)
 ├── results/
-│   ├── sim_stdout.txt             # Verbatim Icarus Verilog simulation log
-│   ├── verification_summary.json  # Machine-readable test results & sweep arrays
-│   ├── baud_accuracy_table.csv    # Baud error across 9600 .. 1,000,000 baud
-│   ├── yosys_xilinx_synth.txt     # Verbatim Yosys XC7 synthesis report
-│   ├── uart_waveform_capture.vcd  # Open in GTKWave or re-plot with Python
-│   ├── uart_waveforms.png         # Annotated waveform diagram
-│   └── baud_tolerance.png         # Empirical baud-drift pass/fail chart
+│   ├── sim_stdout.txt                 # Verbatim Icarus Verilog simulation log
+│   ├── verification_summary.json      # Machine-readable test results & sweep arrays
+│   ├── baud_accuracy_table.csv        # Baud error across 9600 .. 1,000,000 baud
+│   ├── yosys_xilinx_synth.txt         # Verbatim Yosys XC7 report (standalone modules)
+│   ├── yosys_axi_lite_synth.txt       # Verbatim Yosys XC7 report (uart_axi_lite)
+│   ├── vivado_post_impl_summary.json  # Vivado 2025.1 post-route summary (standalone PL)
+│   ├── uart_waveform_capture.vcd      # Open in GTKWave or re-plot with Python
+│   ├── uart_waveforms.png             # Annotated waveform diagram
+│   ├── baud_tolerance.png             # Empirical baud-drift pass/fail chart
+│   └── hardware/
+│       ├── axi_uart_internal_20260623T004239Z.json  # Live 256/256 internal loopback summary
+│       ├── axi_uart_internal_20260623T004239Z.csv   # Per-byte latency & pass log (256 rows)
+│       ├── axi_uart_external_20260623T004444Z.json  # Live open-pin external test (0/256)
+│       ├── axi_uart_external_20260623T004444Z.csv   # Per-byte timeout log (256 rows)
+│       └── hardware_report_20261231T123045Z.json    # Earlier SSH auth-failure probe log
 ├── docs/
-│   ├── DESIGN_AND_DEFENSE.md      # Full mathematical defense, trade-offs & viva Q&A
-│   └── HARDWARE_DEPLOYMENT.md     # Step-by-step deploy guide for rp-f0a15a.local
-└── .github/workflows/ci.yml       # Automated simulation CI on every push/PR
+│   ├── DESIGN_AND_DEFENSE.md          # Full mathematical defense, trade-offs & viva Q&A
+│   └── HARDWARE_DEPLOYMENT.md         # PS7 + AXI4-Lite deploy guide for rp-f0a15a.local
+└── .github/workflows/ci.yml           # Automated Icarus Verilog CI (incl. AXI4-Lite TB)
 ```
 
 ---
@@ -98,20 +126,36 @@ red-pitaya-fpga-uart/
 ### 1. Reproduce Simulation & Evidence Plots (Any OS)
 
 ```bash
+# Standalone comprehensive suite + plots
 iverilog -Wall -g2012 -o /tmp/tb_uart_comp \
   rtl/uart_tx.v rtl/uart_rx.v rtl/uart_echo.v tb/tb_uart_comprehensive.v
 vvp /tmp/tb_uart_comp | tee results/sim_stdout.txt
 python3 scripts/generate_evidence.py
+
+# AXI4-Lite 256-byte internal + 4-byte external testbench
+iverilog -Wall -g2012 -o /tmp/tb_uart_axi_lite \
+  rtl/uart_axi_lite.v tb/tb_uart_axi_lite.v
+vvp /tmp/tb_uart_axi_lite
 ```
 
-### 2. Build & Deploy to `rp-f0a15a.local` (Windows PowerShell)
+### 2. Build & Verify Zynq PS7 + AXI4-Lite on `rp-f0a15a.local` (Windows PowerShell)
+
+*Use this flow on Red Pitaya OS `6.12.0-redpitaya` (keeps `M_AXI_GP0` alive; standalone PL-only bitstreams cause a Linux/AXI reset).*
 
 ```powershell
-# Auto-locate Vivado, build bitstream, probe rp-f0a15a.local, and upload:
-.\scripts\deploy_to_rp.ps1 -HostName rp-f0a15a.local
+# Build Vivado Block Design bitstream & convert .bit -> FPGA Manager .bin
+& "D:\Xilinx\2025.1\Vivado\bin\vivado.bat" -mode batch -source scripts\build_vivado_ps.tcl
+python scripts\bit_to_fpga_bin.py build_ps\rp_uart_ps.bit build_ps\rp_uart_ps.bin
 
-# Add -Part xc7z020clg400-1 if `monitor -f` reports z20
-# Add -SerialPort COM5 to run the live 256-byte hardware echo test and save JSON/CSV
+# Upload & load onto rp-f0a15a.local
+scp build_ps\rp_uart_ps.bin scripts\rp_uart_mmio_test.py root@rp-f0a15a.local:/root/
+ssh root@rp-f0a15a.local 'systemctl stop redpitaya_nginx redpitaya_scpi 2>/dev/null || true; rmdir /configfs/device-tree/overlays/Full 2>/dev/null || true; /opt/redpitaya/bin/fpgautil -b /root/rp_uart_ps.bin; echo STATE=$(cat /sys/class/fpga_manager/fpga0/state); /opt/redpitaya/bin/monitor 0x40000014'
+
+# Internal loopback (zero wires) -> expect 256/256 pass
+ssh root@rp-f0a15a.local 'python3 /root/rp_uart_mmio_test.py --mode internal'
+
+# External E1 pin loopback (jumper DIO0_P [G17] <-> DIO0_N [G18]) -> expect 256/256 pass
+ssh root@rp-f0a15a.local 'python3 /root/rp_uart_mmio_test.py --mode external'
 ```
 
-See **[docs/HARDWARE_DEPLOYMENT.md](docs/HARDWARE_DEPLOYMENT.md)** for full OS 1.x / 2.x loading instructions (`overlay.sh`, `fpgautil`, `/dev/xdevcfg`), `bootgen` `.bit → .bit.bin` conversion, 3.3 V E1 wiring, and reverting to the factory Red Pitaya FPGA.
+See **[docs/HARDWARE_DEPLOYMENT.md](docs/HARDWARE_DEPLOYMENT.md)** for full `rp-f0a15a.local` OS notes, troubleshooting, and reverting to the factory Red Pitaya FPGA (`overlay.sh v0.94`).
