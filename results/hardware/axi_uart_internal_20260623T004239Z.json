@@ -1,0 +1,12 @@
+{
+  "timestamp_utc": "20260623T004239Z",
+  "mode": "internal",
+  "id_reg": "0x55415254",
+  "baud_div": 1085,
+  "actual_baud": 115207.37,
+  "bytes_tested": 256,
+  "bytes_passed": 256,
+  "rx_count_hw": 256,
+  "mean_latency_us": 96.81,
+  "max_latency_us": 163.6
+}

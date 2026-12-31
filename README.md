@@ -2,7 +2,7 @@
 
 Synthesizable, exhaustively verified **8N1 UART** (`125 MHz` clock, `115,200` baud default) targeting **Red Pitaya STEMlab 125-14** (`Zynq-7010` / `Zynq-7020`), with **committed simulation logs, VCD waveform captures, annotated plots, Yosys Xilinx 7-series synthesis reports, automated GitHub Actions CI, turnkey deployment scripts for `rp-f0a15a.local`, and full engineering defense documentation**.
 
-> **Verification status:** RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, pre-implementation synthesis (`yosys 0.33 synth_xilinx -family xc7`), **and full Vivado 2025.1 implementation + bitstream generation on `xc7z010clg400-1` (0 errors, 0 critical warnings, 0 DRC errors, `WNS = +3.956 ns`, `WHS = +0.160 ns`)** are complete and documented in `results/`. Flashing & live serial echo testing on **`rp-f0a15a.local`** is scripted in `scripts/deploy_to_rp.ps1` and `scripts/rp_uart_hardware_check.py`.
+> **Verification status:** RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, pre-implementation synthesis (`yosys 0.33 synth_xilinx -family xc7`), **full Vivado 2025.1 implementation + bitstream generation on `xc7z010clg400-1` (0 errors, 0 critical warnings, 0 DRC errors, `WNS = +3.956 ns`, `WHS = +0.160 ns`)**, **AND live hardware execution on `rp-f0a15a.local` (`z10_125`, kernel `6.12.0-redpitaya`, `ID_REG = 0x55415254`, `256 / 256` bytes passed via `/dev/mem` internal loopback at `115,207.37` baud, mean `96.81 µs`)** are complete and recorded in `results/`. Next optional step: physical E1 jumper loopback (`--mode external`).
 
 ---
 
@@ -32,6 +32,7 @@ Generated directly from [results/uart_waveform_capture.vcd](results/uart_wavefor
 | **Ultra-low FPGA footprint (Vivado vs. Yosys)** | Vivado: **99 LUTs, 97 FFs, 0 BRAM, 0 DSP** (**0.56%** Z7010 LUTs); Yosys predicted **100 LUTs, 90 FFs** | [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) |
 | **Clean bitstream & DRC** | `Bitgen Completed Successfully` (**0 errors, 0 critical warnings, 0 DRC errors, 0 failed nets**) | [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json) |
 | **Official Red Pitaya pinout** | Pins verified verbatim from `RedPitaya/RedPitaya-FPGA` `sdc/red_pitaya.xdc` (`G17`, `G18`, `U18/U19`, `F16..J14`) | [constraints/red_pitaya_uart.xdc](constraints/red_pitaya_uart.xdc) |
+| **Live hardware proof (`rp-f0a15a.local`)** | **`ID_REG = 0x55415254`**, **`256 / 256`** bytes passed (`rx_count_hw = 256`), `115,207.37` baud, mean **`96.81 µs`** (`86.80 µs` wire + `~10.0 µs` poll), **0 resets** | [results/hardware/axi_uart_internal_20260623T004239Z.json](results/hardware/axi_uart_internal_20260623T004239Z.json) |
 
 For full mathematical derivations, trade-offs, limitations, and reviewer/viva Q&A, see **[docs/DESIGN_AND_DEFENSE.md](docs/DESIGN_AND_DEFENSE.md)**.
 

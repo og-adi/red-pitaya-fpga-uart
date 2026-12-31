@@ -108,6 +108,11 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
   - `tb/tb_uart_axi_lite.v` (`iverilog -Wall -g2012`, **0 warnings**): `ID_REG = 0x55415254`, default `BAUD_DIV = 1085`, **`256/256`** internal loopback bytes (`rx_count=256`), **`4/4`** external pin loopback bytes (`rx_count=4`).
   - Yosys `0.33 synth_xilinx -top uart_axi_lite -family xc7` ([results/yosys_axi_lite_synth.txt](../results/yosys_axi_lite_synth.txt)): **`240` LUTs** (`1.36%` of Zynq-7010), **`195` FFs** (`186 FDRE + 9 FDSE`), **`38 CARRY4`**, **`0` BRAM**, **`0` DSP**, `0` problems.
   - Hardware verification script [scripts/rp_uart_mmio_test.py](../scripts/rp_uart_mmio_test.py) runs directly on the Red Pitaya via `/dev/mem` (requiring **no USB-UART cable** for `--mode internal`, or a single jumper wire `DIO0_P ↔ DIO0_N` for `--mode external`).
+- **Live hardware result (`rp-f0a15a.local`, `z10_125`, kernel `6.12.0-redpitaya`, [results/hardware/axi_uart_internal_20260623T004239Z.json](../results/hardware/axi_uart_internal_20260623T004239Z.json)):**
+  - `ID_REG = 0x55415254` (`"UART"`), `BAUD_DIV = 1085` → **`115,207.37` baud**.
+  - **`256 / 256` bytes passed** (`0x00..0xFF`), hardware counter **`rx_count_hw = 256`**, **0 resets/crashes**.
+  - **Physics timing sanity check:** Theoretical `8N1` 10-bit frame time at `115,207.37` baud is `86.80 µs`; measured mean AXI `TX_DATA` write → `STATUS.rx_valid` poll latency is **`96.81 µs`** (`~10.0 µs` Linux `/dev/mem` polling overhead), max `163.6 µs`. *(Board RTC reported `20260623T004239Z` on offline link-local Ethernet.)*
+  - Pending: physical pin loopback (`--mode external` with `DIO0_P ↔ DIO0_N` jumper) and committing the local `axi_uart_internal_20260623T004239Z.csv` + Vivado `build_ps/*.rpt` files.
 
 ---
 
@@ -117,9 +122,9 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
 | --- | --- | --- |
 | No parity bit (`8N1` only) | Cannot detect single-bit flips if line noise occurs | Add `PARITY` parameter (`NONE`/`EVEN`/`ODD`) |
 | 1-byte pending buffer (no deep FIFO) | Cannot buffer long bursts if external TX runs faster than local TX | Add parameterized sync ring-buffer FIFO |
-| Standalone PL image resets `6.12.0-redpitaya` | Pure PL-only bitstream lacks `processing_system7_0` / `M_AXI_GP0` responder | Resolved by `uart_axi_lite.v` + `scripts/build_vivado_ps.tcl` (PS7 build & live hardware run pending on Windows/board) |
+| Standalone PL image resets `6.12.0-redpitaya` | Pure PL-only bitstream lacks `processing_system7_0` / `M_AXI_GP0` responder | **Resolved & verified on live hardware** via `uart_axi_lite.v` + `scripts/build_vivado_ps.tcl` (`256/256` internal loopback pass on `rp-f0a15a.local`) |
 | Single-bit mid-bit sampling (not 16× majority vote) | Less noise averaging on analog-noisy lines than 3-sample majority | Add 16× oversampling tick + 2-of-3 majority filter |
-| Vivado raw `.rpt` files not yet committed | Summary JSON recorded from Vivado 2025.1 log; full `.rpt` text stays local until committed | Copy `build/*.rpt` and `build_ps/*.rpt` into `results/` and push |
+| Vivado raw `.rpt` files & internal CSV not yet committed | JSON proof is committed; raw `.rpt` and CSV stay on Windows until pushed | Commit `results/hardware/*.csv` and `build_ps/*.rpt` from Windows |
 
 ---
 
