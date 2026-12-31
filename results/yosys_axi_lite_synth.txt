@@ -1,0 +1,32 @@
+2.49. Printing statistics.
+
+=== uart_axi_lite ===
+
+   Number of wires:                378
+   Number of wire bits:           1274
+   Number of public wires:          61
+   Number of public wire bits:     307
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                714
+     BUFG                            1
+     CARRY4                         38
+     FDRE                          186
+     FDSE                            9
+     IBUF                           56
+     INV                           112
+     LUT2                           62
+     LUT3                           29
+     LUT4                            6
+     LUT5                           48
+     LUT6                           95
+     MUXF7                          15
+     MUXF8                           7
+     OBUF                           50
+
+   Estimated number of LCs:        192
+
+2.50. Executing CHECK pass (checking for obvious problems).
+Checking module uart_axi_lite...
+Found and reported 0 problems.

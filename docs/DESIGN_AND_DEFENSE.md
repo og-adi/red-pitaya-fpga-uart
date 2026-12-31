@@ -94,6 +94,21 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
   - **Hold:** `WHS = +0.160 ns`, `THS = 0.000 ns`.
   - **Cross-tool agreement:** Yosys predicted `100` LUTs vs. Vivado's `99` LUTs (**1 LUT difference!**).
 
+### Claim 10 — Zynq PS7 + AXI4-Lite Wrapper Keeps `M_AXI_GP0` Alive on Red Pitaya OS `6.12.0`
+- **Empirical hardware finding (`rp-f0a15a.local`, `z10_125`, kernel `6.12.0-redpitaya`):** Flashing the pure standalone PL bitstream (`red_pitaya_uart_top.bit.bin`, which omits `processing_system7_0`) caused an immediate board reset/reboot (`Connection reset`, `uptime` dropped to `7 min`) both via `/sys/class/fpga_manager/fpga0/firmware` and via `/opt/redpitaya/bin/fpgautil -b`. Inspection of `ps -ef` and `/opt/redpitaya/fpga/z10_125/v0.94/fpga.dtso` confirmed the active `Full` overlay binds kernel IRQ handlers (`irq/57-osc`, `irq/58-osc_ch1`, `irq/59-osc_ch2`) and `xadc_wiz@83c00000` over `M_AXI_GP0`.
+- **Architecture fix:** [rtl/uart_axi_lite.v](../rtl/uart_axi_lite.v) wraps a runtime-configurable `8N1` TX/RX core (`2-FF` sync, mid-bit start reject, framing error, LED readout) in an AXI4-Lite slave mapped at **`0x40000000`** (`64K` window) via [scripts/build_vivado_ps.tcl](../scripts/build_vivado_ps.tcl) (`processing_system7_0`, `M_AXI_GP0`, `FCLK_CLK0 = 125 MHz`).
+- **Register map (`0x40000000`, 32-bit aligned):**
+  - `0x00 TX_DATA` (W): `[7:0]` byte to transmit (triggers `tx_start`)
+  - `0x04 RX_DATA` (R): `[7:0]` last received byte (clears `rx_valid_sticky` unless a new frame arrives simultaneously)
+  - `0x08 STATUS` (R): `[0]` `tx_busy`, `[1]` `rx_valid_sticky`, `[2]` `rx_frame_err_sticky`, `[3]` `tx_done_sticky`, `[4]` `internal_loopback_en`, `[31:16]` `rx_byte_count`
+  - `0x0C CONTROL` (RW): `[0]` `soft_rst`, `[1]` `internal_loopback_en`, `[2]` `clear_flags`
+  - `0x10 BAUD_DIV` (RW): clocks per bit (default `1085` → `115,207.37` baud at `125 MHz`)
+  - `0x14 ID_REG` (R): constant `0x55415254` (`"UART"`)
+- **Verification (simulation + open-source synthesis):**
+  - `tb/tb_uart_axi_lite.v` (`iverilog -Wall -g2012`, **0 warnings**): `ID_REG = 0x55415254`, default `BAUD_DIV = 1085`, **`256/256`** internal loopback bytes (`rx_count=256`), **`4/4`** external pin loopback bytes (`rx_count=4`).
+  - Yosys `0.33 synth_xilinx -top uart_axi_lite -family xc7` ([results/yosys_axi_lite_synth.txt](../results/yosys_axi_lite_synth.txt)): **`240` LUTs** (`1.36%` of Zynq-7010), **`195` FFs** (`186 FDRE + 9 FDSE`), **`38 CARRY4`**, **`0` BRAM**, **`0` DSP**, `0` problems.
+  - Hardware verification script [scripts/rp_uart_mmio_test.py](../scripts/rp_uart_mmio_test.py) runs directly on the Red Pitaya via `/dev/mem` (requiring **no USB-UART cable** for `--mode internal`, or a single jumper wire `DIO0_P ↔ DIO0_N` for `--mode external`).
+
 ---
 
 ## 3. Known Limitations & Planned Extensions
@@ -102,9 +117,9 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
 | --- | --- | --- |
 | No parity bit (`8N1` only) | Cannot detect single-bit flips if line noise occurs | Add `PARITY` parameter (`NONE`/`EVEN`/`ODD`) |
 | 1-byte pending buffer (no deep FIFO) | Cannot buffer long bursts if external TX runs faster than local TX | Add parameterized sync ring-buffer FIFO |
-| Standalone PL design (no PS AXI-Lite bus) | ARM Linux / Python communicates via E1 USB-UART adapter rather than `/dev/mem` | Wrap `uart_tx`/`uart_rx` + FIFOs in AXI4-Lite slave mapped to `0x40000000` |
+| Standalone PL image resets `6.12.0-redpitaya` | Pure PL-only bitstream lacks `processing_system7_0` / `M_AXI_GP0` responder | Resolved by `uart_axi_lite.v` + `scripts/build_vivado_ps.tcl` (PS7 build & live hardware run pending on Windows/board) |
 | Single-bit mid-bit sampling (not 16× majority vote) | Less noise averaging on analog-noisy lines than 3-sample majority | Add 16× oversampling tick + 2-of-3 majority filter |
-| Vivado raw `.rpt` files not yet committed | Summary JSON recorded from Vivado 2025.1 log; full `.rpt` text stays local until committed | Copy `build/*.rpt` into `results/` and push |
+| Vivado raw `.rpt` files not yet committed | Summary JSON recorded from Vivado 2025.1 log; full `.rpt` text stays local until committed | Copy `build/*.rpt` and `build_ps/*.rpt` into `results/` and push |
 
 ---
 

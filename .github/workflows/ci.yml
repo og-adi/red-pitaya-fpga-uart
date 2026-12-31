@@ -28,3 +28,10 @@ jobs:
             rtl/uart_tx.v rtl/uart_rx.v rtl/uart_echo.v tb/tb_uart_comprehensive.v
           vvp /tmp/tb_uart_comp | tee /tmp/sim_out.txt
           grep -q "ALL COMPREHENSIVE UART CHECKS PASSED!" /tmp/sim_out.txt
+
+      - name: Compile and run AXI4-Lite UART verification testbench
+        run: |
+          iverilog -Wall -g2012 -o /tmp/tb_axi \
+            rtl/uart_axi_lite.v tb/tb_uart_axi_lite.v
+          vvp /tmp/tb_axi | tee /tmp/axi_out.txt
+          grep -q "ALL AXI4-LITE UART CHECKS PASSED!" /tmp/axi_out.txt

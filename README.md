@@ -47,10 +47,12 @@ For full mathematical derivations, trade-offs, limitations, and reviewer/viva Q&
 | `uart_rx` (Yosys 0.33) | 68 | 38 (`36`/`2`) | 12 | 0 | 0 | — | 0.39% |
 | `uart_echo` (Yosys 0.33) | 100 | 90 (`87`/`3`) | 16 | 0 | 0 | — | 0.57% |
 | **`red_pitaya_uart_top` (Vivado 2025.1)** | **99** | **97 (`94`/`3`)** | **0** | **0** | **0** | `1 IBUF, 1 IBUFGDS, 9 OBUF, 1 BUFG` | **0.56%** |
+| **`uart_axi_lite` (Yosys 0.33, PS7 AXI4-Lite)** | **240** | **195 (`186`/`9`)** | **38** | **0** | **0** | AXI4-Lite (`0x40000000`) | **1.36%** |
 
 - **Post-route Vivado 2025.1 timing (`125 MHz` / `8.000 ns`):** `WNS = +3.956 ns`, `TNS = 0.000 ns`, `WHS = +0.160 ns`, `THS = 0.000 ns`, vertical routing `0.039%`, horizontal routing `0.039%`.
 - **Cross-tool agreement:** Yosys pre-implementation synthesis matched Vivado 2025.1 within **1 LUT** (`100` vs. `99`), validating our open-source verification pipeline.
-- *Raw artifacts: [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) · [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json).*
+- **AXI4-Lite simulation (`tb_uart_axi_lite.v`, `-Wall -g2012`):** `ID_REG = 0x55415254` (`"UART"`), default `BAUD_DIV = 1085`, **256 / 256** internal loopback bytes, **4 / 4** external pin loopback bytes, **0 warnings**.
+- *Raw artifacts: [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) · [results/yosys_axi_lite_synth.txt](results/yosys_axi_lite_synth.txt) · [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json).*
 
 ---
 
