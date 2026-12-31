@@ -2,7 +2,7 @@
 
 Synthesizable, exhaustively verified **8N1 UART** (`125 MHz` clock, `115,200` baud default) targeting **Red Pitaya STEMlab 125-14** (`Zynq-7010` / `Zynq-7020`), with **committed simulation logs, VCD waveform captures, annotated plots, Yosys Xilinx 7-series synthesis reports, automated GitHub Actions CI, turnkey deployment scripts for `rp-f0a15a.local`, and full engineering defense documentation**.
 
-> **Honest verification boundary:** All RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, and pre-implementation Xilinx 7-series synthesis (`yosys 0.33 synth_xilinx -family xc7`) were **executed and verified directly** (see `results/`). Physical bitstream generation (Vivado) and live flashing/testing on **`rp-f0a15a.local`** are scripted and ready to run on your local lab machine (this repository was verified in a cloud environment without direct LAN access to `rp-f0a15a.local`).
+> **Verification status:** RTL simulation (`iverilog 12.0 -Wall -g2012`), exhaustive byte/glitch/drift sweeps, VCD captures, pre-implementation synthesis (`yosys 0.33 synth_xilinx -family xc7`), **and full Vivado 2025.1 implementation + bitstream generation on `xc7z010clg400-1` (0 errors, 0 critical warnings, 0 DRC errors, `WNS = +3.956 ns`, `WHS = +0.160 ns`)** are complete and documented in `results/`. Flashing & live serial echo testing on **`rp-f0a15a.local`** is scripted in `scripts/deploy_to_rp.ps1` and `scripts/rp_uart_hardware_check.py`.
 
 ---
 
@@ -28,25 +28,29 @@ Generated directly from [results/uart_waveform_capture.vcd](results/uart_wavefor
 | **Framing-error detection & recovery** | Forced `STOP=0` asserts `rx_frame_err_o`, suppresses `rx_valid_o`, and next byte `0x5A` recovers cleanly | [results/uart_waveforms.png](results/uart_waveforms.png) |
 | **Exact Red Pitaya clock accuracy** | `125 MHz / 1085 = 115,207.37` baud (**`+0.00640%`** error); **6 / 6** exact-rate loopback bytes pass | [results/baud_accuracy_table.csv](results/baud_accuracy_table.csv) |
 | **Clock-drift robustness** | **24 / 25** drift points passed across `-6.0%..+6.0%`; fails at `-6.0%` (`0x25`) right past theoretical `±5.26%` limit | [results/baud_tolerance.png](results/baud_tolerance.png) |
-| **Ultra-low FPGA footprint** | `uart_echo`: **100 LUTs, 90 FFs, 16 CARRY4, 0 BRAM, 0 DSP** (**< 0.6%** of Z7010 LUTs) | [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) |
-| **Zero lint / elaboration issues** | `iverilog -Wall -g2012`: **0 warnings**; Yosys `CHECK`: **0 problems** | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| **Vivado 2025.1 timing closure (`xc7z010clg400-1`)** | **`WNS = +3.956 ns` (`TNS = 0.000 ns`)**, **`WHS = +0.160 ns` (`THS = 0.000 ns`)** → `Fmax ≈ 247.3 MHz` (**nearly 2×** `125 MHz`) | [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json) |
+| **Ultra-low FPGA footprint (Vivado vs. Yosys)** | Vivado: **99 LUTs, 97 FFs, 0 BRAM, 0 DSP** (**0.56%** Z7010 LUTs); Yosys predicted **100 LUTs, 90 FFs** | [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) |
+| **Clean bitstream & DRC** | `Bitgen Completed Successfully` (**0 errors, 0 critical warnings, 0 DRC errors, 0 failed nets**) | [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json) |
 | **Official Red Pitaya pinout** | Pins verified verbatim from `RedPitaya/RedPitaya-FPGA` `sdc/red_pitaya.xdc` (`G17`, `G18`, `U18/U19`, `F16..J14`) | [constraints/red_pitaya_uart.xdc](constraints/red_pitaya_uart.xdc) |
 
 For full mathematical derivations, trade-offs, limitations, and reviewer/viva Q&A, see **[docs/DESIGN_AND_DEFENSE.md](docs/DESIGN_AND_DEFENSE.md)**.
 
 ---
 
-## Pre-Implementation Resource Utilization (Yosys `0.33 synth_xilinx -family xc7`)
+## Resource Utilization — Yosys Pre-Impl vs. Vivado 2025.1 Post-Synth (`xc7z010clg400-1`)
 
-> *Pre-implementation estimates via open-source Yosys before Vivado place-and-route. Zynq-7010 (`xc7z010clg400-1`) has `17,600` LUTs and `35,200` FFs; Zynq-7020 has `53,200` LUTs and `106,400` FFs.*
+> *Zynq-7010 (`xc7z010clg400-1`) provides `17,600` LUTs and `35,200` FFs (`80` DSPs, `120` RAMB18 eq.).*
 
-| Module | LUT2–6 | FFs (`FDRE`/`FDSE`) | `CARRY4` | `MUXF7`/`F8` | BRAM | DSP | Estimated LCs | % of Z7010 LUTs |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `uart_tx` | 17 | 26 (`25`/`1`) | 4 | 0 / 0 | 0 | 0 | 14 | 0.10% |
-| `uart_rx` | 68 | 38 (`36`/`2`) | 12 | 15 / 7 | 0 | 0 | 61 | 0.39% |
-| **`uart_echo` (full top core)** | **100** | **90 (`87`/`3`)** | **16** | **16 / 7** | **0** | **0** | **76** | **0.57%** |
+| Design / Tool | LUTs | FFs (`FDRE`/`FDSE`) | `CARRY4` | BRAM | DSP | I/O | % of Z7010 LUTs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `uart_tx` (Yosys 0.33) | 17 | 26 (`25`/`1`) | 4 | 0 | 0 | — | 0.10% |
+| `uart_rx` (Yosys 0.33) | 68 | 38 (`36`/`2`) | 12 | 0 | 0 | — | 0.39% |
+| `uart_echo` (Yosys 0.33) | 100 | 90 (`87`/`3`) | 16 | 0 | 0 | — | 0.57% |
+| **`red_pitaya_uart_top` (Vivado 2025.1)** | **99** | **97 (`94`/`3`)** | **0** | **0** | **0** | `1 IBUF, 1 IBUFGDS, 9 OBUF, 1 BUFG` | **0.56%** |
 
-*Raw report: [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt).*
+- **Post-route Vivado 2025.1 timing (`125 MHz` / `8.000 ns`):** `WNS = +3.956 ns`, `TNS = 0.000 ns`, `WHS = +0.160 ns`, `THS = 0.000 ns`, vertical routing `0.039%`, horizontal routing `0.039%`.
+- **Cross-tool agreement:** Yosys pre-implementation synthesis matched Vivado 2025.1 within **1 LUT** (`100` vs. `99`), validating our open-source verification pipeline.
+- *Raw artifacts: [results/yosys_xilinx_synth.txt](results/yosys_xilinx_synth.txt) · [results/vivado_post_impl_summary.json](results/vivado_post_impl_summary.json).*
 
 ---
 

@@ -1,0 +1,51 @@
+{
+  "tool": "AMD Vivado v2025.1 (64-bit, SW Build 6140274)",
+  "build_timestamp_local": "2026-12-31T17:52:37+05:30",
+  "part": "xc7z010clg400-1",
+  "top_module": "red_pitaya_uart_top",
+  "target_clock_mhz": 125.0,
+  "target_period_ns": 8.0,
+  "errors": 0,
+  "critical_warnings": 0,
+  "drc_errors": 0,
+  "timing_post_route": {
+    "wns_ns": 3.956,
+    "tns_ns": 0.0,
+    "whs_ns": 0.160,
+    "ths_ns": 0.0,
+    "estimated_fmax_mhz": 247.3,
+    "setup_margin_pct": 49.45
+  },
+  "utilization_post_synth": {
+    "lut_total": 99,
+    "lut1": 1,
+    "lut2": 8,
+    "lut3": 14,
+    "lut4": 22,
+    "lut5": 24,
+    "lut6": 30,
+    "ff_total": 97,
+    "fdre": 94,
+    "fdse": 3,
+    "bufg": 1,
+    "ibuf": 1,
+    "ibufgds": 1,
+    "obuf": 9,
+    "bram": 0,
+    "dsp": 0,
+    "z7010_lut_pct": 0.56,
+    "z7010_ff_pct": 0.28
+  },
+  "routing": {
+    "failed_nets": 0,
+    "unrouted_nets": 0,
+    "global_vertical_pct": 0.0391329,
+    "global_horizontal_pct": 0.0388327
+  },
+  "bitstream": {
+    "file": "build/red_pitaya_uart_top.bit",
+    "size_hex_end_addr": "0x001FCB9B",
+    "size_bytes": 2083740,
+    "bitgen_status": "Bitgen Completed Successfully"
+  }
+}

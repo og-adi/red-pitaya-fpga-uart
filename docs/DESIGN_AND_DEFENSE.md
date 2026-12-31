@@ -86,9 +86,13 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
   - `uart_rx_i` → `DIO0_N` (`G18`, `LVCMOS33`, `PULLUP TRUE` — prevents floating/spurious `START` bits when unplugged!)
   - `led_o[0..7]` → `F16, F17, G15, H15, K14, G14, J15, J14` (`LVCMOS33`, `SLOW`, `4 mA`)
 
-### Claim 9 — Minimal Footprint & Timing Margin
-- Yosys `0.33 synth_xilinx -family xc7` reports `uart_echo` uses only **100 LUTs, 90 FFs, 16 `CARRY4`, 0 BRAM, 0 DSP** (**< 0.6%** of Zynq-7010's 17,600 LUTs).
-- Critical paths are only an 11-bit counter increment + equality compare (`CLKS_PER_BIT = 1085`) and a 4-state FSM — trivial to close timing at **`125 MHz` (`8.000 ns`)** on even `-1` speed-grade Zynq-7010.
+### Claim 9 — Minimal Footprint & Verified Post-Route Timing Margin (Vivado 2025.1)
+- **Pre-implementation (Yosys `0.33 synth_xilinx -family xc7`):** `uart_echo` used `100` LUTs, `90` FFs, `16 CARRY4`, `0` BRAM, `0` DSP.
+- **Post-synthesis / post-route (AMD Vivado v2025.1, `xc7z010clg400-1`):** `red_pitaya_uart_top` used **`99` LUTs** (`LUT1=1, LUT2=8, LUT3=14, LUT4=22, LUT5=24, LUT6=30`), **`97` FFs** (`94 FDRE + 3 FDSE`), **`0` BRAM**, **`0` DSP** (**`0.56%`** of Zynq-7010 LUTs, **`0.28%`** of FFs), `0` DRC errors, `0` failed nets, and `0.039%` routing utilization.
+- **Timing closure (`125 MHz` / `8.000 ns` target):**
+  - **Setup:** `WNS = +3.956 ns`, `TNS = 0.000 ns` → implied minimum period `8.000 − 3.956 = 4.044 ns` (**`Fmax ≈ 247.3 MHz`**, nearly **2×** target!).
+  - **Hold:** `WHS = +0.160 ns`, `THS = 0.000 ns`.
+  - **Cross-tool agreement:** Yosys predicted `100` LUTs vs. Vivado's `99` LUTs (**1 LUT difference!**).
 
 ---
 
@@ -100,7 +104,7 @@ Separating vendor-free `uart_echo.v` from Xilinx-specific `red_pitaya_uart_top.v
 | 1-byte pending buffer (no deep FIFO) | Cannot buffer long bursts if external TX runs faster than local TX | Add parameterized sync ring-buffer FIFO |
 | Standalone PL design (no PS AXI-Lite bus) | ARM Linux / Python communicates via E1 USB-UART adapter rather than `/dev/mem` | Wrap `uart_tx`/`uart_rx` + FIFOs in AXI4-Lite slave mapped to `0x40000000` |
 | Single-bit mid-bit sampling (not 16× majority vote) | Less noise averaging on analog-noisy lines than 3-sample majority | Add 16× oversampling tick + 2-of-3 majority filter |
-| Pre-route Yosys stats only | Not a substitute for Vivado post-implementation STA | Run `scripts/build_vivado.tcl` and commit `timing_summary.rpt` / `utilization.rpt` |
+| Vivado raw `.rpt` files not yet committed | Summary JSON recorded from Vivado 2025.1 log; full `.rpt` text stays local until committed | Copy `build/*.rpt` into `results/` and push |
 
 ---
 
