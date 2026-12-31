@@ -1,0 +1,28 @@
+# Vivado outputs
+build/
+*.bit
+*.bin
+*.bif
+*.jou
+*.log
+*.str
+*.Xil/
+.Xil/
+
+# Simulator scratch binaries
+*.vvp
+/tmp/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Keep committed evidence under results/
+!results/*.png
+!results/*.csv
+!results/*.json
+!results/*.txt
+!results/*.vcd

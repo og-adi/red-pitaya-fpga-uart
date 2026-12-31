@@ -1,0 +1,30 @@
+name: UART RTL Simulation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq iverilog
+
+      - name: Compile and run quick UART testbench (-Wall -g2012)
+        run: |
+          iverilog -Wall -g2012 -o /tmp/tb_uart \
+            rtl/uart_tx.v rtl/uart_rx.v rtl/uart_echo.v tb/tb_uart.v
+          vvp /tmp/tb_uart
+
+      - name: Compile and run exhaustive UART verification suite
+        run: |
+          mkdir -p results
+          iverilog -Wall -g2012 -o /tmp/tb_uart_comp \
+            rtl/uart_tx.v rtl/uart_rx.v rtl/uart_echo.v tb/tb_uart_comprehensive.v
+          vvp /tmp/tb_uart_comp | tee /tmp/sim_out.txt
+          grep -q "ALL COMPREHENSIVE UART CHECKS PASSED!" /tmp/sim_out.txt

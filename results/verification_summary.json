@@ -1,0 +1,225 @@
+{
+  "simulator": "Icarus Verilog 12.0 (-Wall -g2012)",
+  "total_functional_checks_passed": 276,
+  "all_functional_checks_passed": true,
+  "exhaustive_256_bytes": true,
+  "back_to_back_burst_4_bytes": true,
+  "glitch_sub_half_bit_rejected": "9/9",
+  "exact_125mhz_115200_loopback": true,
+  "baud_drift_pass": "24/25",
+  "baud_sweep": [
+    {
+      "drift_pct": -6.0,
+      "passed": 0,
+      "rx_hex": "0x25",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -5.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -5.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -4.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -4.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -3.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -3.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -2.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -2.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -1.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -1.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": -0.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 0.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 0.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 1.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 1.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 2.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 2.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 3.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 3.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 4.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 4.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 5.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 5.5,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    },
+    {
+      "drift_pct": 6.0,
+      "passed": 1,
+      "rx_hex": "0xa5",
+      "rx_valid": 1,
+      "rx_frame_err": 0
+    }
+  ],
+  "glitch_sweep": [
+    {
+      "width_clks": 1,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 2,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 3,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 4,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 5,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 6,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 7,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 8,
+      "result": "REJECTED"
+    },
+    {
+      "width_clks": 9,
+      "result": "REJECTED"
+    }
+  ]
+}
